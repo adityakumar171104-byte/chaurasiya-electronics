@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chaurasiya Electronics - Cloud Terminal</title>
+    
+    <!-- PWA App Settings -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#1e3a8a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="icon" sizes="192x192" href="https://via.placeholder.com/192/1e3a8a/ffffff?text=CE">
+
+    <!-- Supabase Cloud SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        :root { 
+            --primary: #1e3a8a; 
+            --secondary: #f97316; 
+            --bg: #f8fafc; 
+            --panel-bg: rgba(255, 255, 255, 0.95);
+            --text: #0f172a;
+            --danger: #ef4444; 
+            --success: #22c55e; 
+            --radius: 16px;
+            --tab-bg: #e2e8f0;
+            --tab-text: #334155;
+            --tab-active-bg: #ffffff;
+        }
+        
+        body { 
+            font-family: 'Segoe UI', system-ui, sans-serif; 
+            margin: 0; 
+            background: var(--bg); 
+            color: var(--text);
+            transition: background 0.3s ease;
+            min-height: 100vh;
+        }
+
+        body.theme-tech {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            --panel-bg: rgba(255, 255, 255, 0.1);
+            --text: #f8fafc;
+            --tab-bg: #1e293b;
+            --tab-text: #94a3b8;
+            --tab-active-bg: #334155;
+        }
+        body.theme-dark {
+            background: #121212;
+            --panel-bg: #1e1e1e;
+            --text: #e0e0e0;
+            --tab-bg: #2a2a2a;
+            --tab-text: #aaaaaa;
+            --tab-active-bg: #444444;
+        }
+
+        header { 
+            background: linear-gradient(90deg, var(--primary), #3b82f6); 
+            background-size: cover;
+            background-position: center;
+            color: white; 
+            padding: 1.8rem 1rem; 
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            position: relative;
+            z-index: 1;
+        }
+        
+        header::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.35);
+            z-index: -1;
+        }
+        
+        header h1 { 
+            margin: 0; 
+            font-family: 'Trebuchet MS', 'Lucida Sans Typewriter', sans-serif;
+            font-size: 2.2rem; 
+            font-weight: 800;
+            letter-spacing: 2px; 
+            text-transform: uppercase;
+            text-shadow: 2px 3px 4px rgba(0, 0, 0, 0.5);
+        }
+        header p { 
+            margin: 6px 0 0 0; 
+            opacity: 0.9; 
+            font-size: 0.95rem; 
+            letter-spacing: 1px;
+            font-weight: 400;
+            text-transform: uppercase;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+        }
+
+        #cloudStatusBadge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            background: #22c55e;
+            color: white;
+            margin-top: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        #authStatusBadge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            margin-top: 8px;
+            margin-left: 6px;
+        }
+
+        #customToast {
+            display: none;
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 30px;
+            z-index: 9999;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            font-weight: bold;
+            font-size: 0.95rem;
+            text-align: center;
+            min-width: 250px;
+            animation: dropDown 0.3s ease;
+        }
+        @keyframes dropDown { from { top: -50px; opacity: 0; } to { top: 20px; opacity: 1; } }
+
+        .nav-tabs { 
+            display: flex; 
+            background: var(--tab-bg); 
+            padding: 6px;
+            gap: 6px;
+            position: sticky; 
+            top: 0; 
+            z-index: 10; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+        .tab { 
+            flex: 1; 
+            padding: 14px 10px; 
+            text-align: center; 
+            cursor: pointer; 
+            font-weight: 700; 
+            font-size: 0.95rem; 
+            color: var(--tab-text);
+            border-radius: 8px;
+            transition: all 0.2s ease;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+        .active-tab { 
+            color: var(--secondary) !important; 
+            background: var(--tab-active-bg);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+            border-bottom: 3px solid var(--secondary);
+        }
+
+        .page { display: none; padding: 20px; max-width: 850px; margin: 0 auto; }
+        .active-page { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        #imgModal { display: none; position: fixed; z-index: 1000; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        #imgModal img { max-width: 90%; max-height: 85%; border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .close-modal { position: absolute; top: 20px; right: 20px; color: white; font-size: 35px; cursor: pointer; }
+        
+        .item-card { 
+            background: var(--panel-bg); 
+            padding: 16px; 
+            border-radius: var(--radius); 
+            margin-bottom: 16px; 
+            display: flex; 
+            gap: 16px; 
+            align-items: center; 
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            border: 1px solid rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+        }
+        .item-card:hover { transform: translateY(-2px); }
+        .item-img { width: 90px; height: 90px; object-fit: cover; border-radius: 12px; cursor: zoom-in; background: #e2e8f0; }
+        
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; display: inline-block; margin-top: 6px; margin-right: 5px; }
+        .stock-ok { background: #e2f5e9; color: var(--success); }
+        .stock-low { background: #fee2e2; color: var(--danger); border: 1px solid var(--danger); animation: blink 1.5s infinite; }
+        .gst-badge { background: #e0f2fe; color: #0369a1; }
+        @keyframes blink { 50% { opacity: 0.6; } }
+
+        .panel { 
+            background: var(--panel-bg); 
+            padding: 20px; 
+            border-radius: var(--radius); 
+            margin-bottom: 20px; 
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+        
+        .input-field {
+            width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 8px; 
+            border: 1px solid #cbd5e1; box-sizing: border-box; font-size: 1rem;
+            background: rgba(255,255,255,0.9); color: #0f172a;
+        }
+        
+        .btn { padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; width: 100%; margin-top: 5px; font-size: 1rem; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-sell { background: var(--primary); color: white; width: auto; padding: 8px 18px; border-radius: 6px; margin-top: 8px; }
+        .qty-input { width: 55px; padding: 6px; border: 1px solid #cbd5e1; border-radius: 6px; text-align: center; font-weight: bold; }
+
+        .gst-toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            margin-bottom: 15px;
+        }
+        .gst-toggle-container input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+
+        table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid rgba(0,0,0,0.05); font-size: 0.9rem; }
+        th { color: #64748b; font-weight: 600; }
+
+        .theme-selector { display: flex; gap: 10px; margin-bottom: 15px; }
+        .theme-btn { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #ccc; cursor: pointer; font-weight: bold; text-align: center; }
+
+        @media print {
+            body * { visibility: hidden; }
+            #receipt-box, #receipt-box * { visibility: visible; }
+            #receipt-box { position: absolute; left: 0; top: 0; width: 100%; padding: 20px; }
+        }
+        #receipt-box { display: none; background: white; color: #000; padding: 25px; border: 2px dashed #cbd5e1; margin-top: 20px; border-radius: 8px; }
+    </style>
+</head>
+<body>
+
+<div id="customToast"></div>
+<audio id="lowStockSound" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3"></audio>
+<div id="imgModal" onclick="closeZoom()"><span class="close-modal">&times;</span><img id="zoomedImg"></div>
+
+<header id="mainHeader">
+    <h1>Chaurasiya Electronics</h1>
+    <p>Professional Billing & Cloud Terminal</p>
+    <div>
+        <span id="cloudStatusBadge">Connecting to Cloud...</span>
+        <span id="authStatusBadge">🔒 Guest Mode</span>
+    </div>
+</header>
+
+<div class="nav-tabs">
+    <div class="tab active-tab" onclick="showPage('shopPage', this)">Shop View</div>
+    <div class="tab" onclick="showPage('statsPage', this)">Reports</div>
+    <div class="tab" onclick="showPage('adminPage', this)">Admin Control</div>
+</div>
+
+<!-- PAGE 1: SHOP VIEW -->
+<div id="shopPage" class="page active-page">
+    <input type="text" class="input-field" id="shopSearch" onkeyup="filterShop()" placeholder="🔍 Type item or component name to search...">
+    
+    <div id="billing-cart" class="panel" style="display:none; border-left: 5px solid var(--secondary); background: #fff7ed;">
+        <h4 style="margin-top:0; color:var(--secondary);">🛒 Current Selection</h4>
+        
+        <div class="gst-toggle-container">
+            <input type="checkbox" id="cartGstToggle" onchange="updateCartUI()">
+            <label id="gstLabel" for="cartGstToggle" style="font-weight: bold; cursor: pointer; color: #0f172a;">Include GST in this Invoice</label>
+        </div>
+
+        <table id="cartTable">
+            <thead><tr><th>Model</th><th>Qty</th><th>Base Price</th><th>GST %</th><th>Total</th><th>Remove</th></tr></thead>
+            <tbody id="cartItemsBody"></tbody>
+        </table>
+        
+        <div id="taxBreakoutDisplay" style="text-align: right; font-size: 0.95rem; color: #475569; margin-bottom: 5px;"></div>
+        <h3 id="cartTotal" style="margin: 10px 0; text-align: right;">Total Invoice: ₹0</h3>
+        
+        <button class="btn" style="background:var(--success); color:white" onclick="confirmMultiSale()">Generate Consolidated Bill</button>
+        <button class="btn" style="background:#e2e8f0; color:inherit; margin-top:5px;" onclick="clearCart()">Cancel Selection</button>
+    </div>
+
+    <div id="shopList"></div>
+</div>
+
+<!-- PAGE 2: REPORTS -->
+<div id="statsPage" class="page">
+    <div class="panel">
+        <h3 style="margin-top:0;">🏆 Top Selling Components</h3>
+        <table>
+            <thead><tr><th>Rank</th><th>Model Name</th><th>Units Sold</th></tr></thead>
+            <tbody id="topTenBody"></tbody>
+        </table>
+    </div>
+
+    <div class="panel">
+        <h3 style="margin-top:0;">Sales Journal: <span id="totalRevenue" style="color:var(--success)">₹0</span></h3>
+        <table id="historyTable">
+            <thead><tr><th>Timestamp</th><th>Volume</th><th>Invoice Grand Total</th><th>Actions</th></tr></thead>
+            <tbody id="historyTableBody"></tbody>
+        </table>
+    </div>
+    
+    <div id="receipt-box">
+        <center>
+            <h2 style="margin: 0 0 5px 0; font-family: monospace;">CHAURASIYA ELECTRONICS</h2>
+            <p style="margin:2px; font-family: monospace;">Madhubani, Bihar</p>
+            <hr style="border-top: 1px dashed #000;">
+            <h3 style="margin: 5px 0; font-family: monospace;">CASH TRANSACTION MEMO</h3>
+        </center>
+        <p style="font-family: monospace;"><b>Date/Time:</b> <span id="billTime"></span></p>
+        <div id="billItemsContainer"></div>
+        <hr style="border-top: 1px dashed #000;">
+        <div id="billTaxContainer" style="font-family: monospace; text-align: right; font-size: 0.9rem;"></div>
+        <h3 id="billTotalDisplay" style="margin:10px 0; font-family: monospace; text-align: right;">Total Amount: ₹0</h3>
+        <hr style="border-top: 1px dashed #000;">
+        <center><p style="font-family: monospace; font-size: 0.85rem;">Thank you for your business!</p></center>
+        <button class="btn" style="background:#334155; color:white;" onclick="window.print()">Print Receipt</button>
+        <button class="btn" style="background:#e2e8f0; color:black;" onclick="document.getElementById('receipt-box').style.display='none'">Dismiss</button>
+    </div>
+</div>
+
+<!-- PAGE 3: ADMIN -->
+<div id="adminPage" class="page">
+    <div id="loginArea" class="panel" style="text-align:center; max-width: 420px; margin: 20px auto;">
+        <h3 style="margin-top:0;">🔐 Secure Admin Login</h3>
+        <p style="font-size:0.85rem; color:#64748b; margin-bottom:16px;">Login with your Supabase Admin Email & Password</p>
+        <input type="email" id="adminEmail" class="input-field" placeholder="Admin Email" value="adityakumar171104@gmail.com">
+        <input type="password" id="adminPass" class="input-field" placeholder="Enter Admin Password">
+        <button id="loginBtn" class="btn" style="background:var(--primary); color:white" onclick="loginAdmin()">Unlock Control Panel</button>
+    </div>
+    
+    <div id="adminContent" style="display:none;">
+
+        <!-- LOGGED IN BAR -->
+        <div class="panel" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-left: 4px solid var(--success);">
+            <div>
+                <div style="font-weight:bold; color:var(--success);">✅ Authenticated Admin Session</div>
+                <div id="loggedInEmailDisplay" style="font-size:0.85rem; color:#64748b;"></div>
+            </div>
+            <button class="btn" style="background:var(--danger); color:white; width:auto; padding:8px 18px; margin:0;" onclick="logoutAdmin()">🚪 Logout</button>
+        </div>
+
+        <!-- CLOUD CONFIGURATION SETTINGS -->
+        <div class="panel" style="border-left: 4px solid #3b82f6;">
+            <h4 style="margin:0 0 8px 0; color:#1e3a8a;">🌐 Live Cloud Connection Settings</h4>
+            <p style="font-size:0.8rem; color:#475569; margin: 0 0 10px 0;">Permanent Cloud Credentials Configured.</p>
+            <label style="font-size:0.85rem; font-weight:bold; color:#334155;">Project URL</label>
+            <input type="text" id="cfgSupabaseUrl" class="input-field" placeholder="Supabase Project URL (https://...)">
+            <label style="font-size:0.85rem; font-weight:bold; color:#334155;">API Key (anon public)</label>
+            <input type="password" id="cfgSupabaseKey" class="input-field" placeholder="Paste your API key here...">
+            
+            <button class="btn" style="background:#3b82f6; color:white; margin-top:5px;" onclick="updateCloudConfig()">Save Keys & Reconnect</button>
+            <button class="btn" style="background:#0ea5e9; color:white; margin-top:10px;" onclick="testCloudConnection()">Test Live Connection</button>
+            
+            <div id="cloudTestResult" style="margin-top:10px; font-weight:bold; font-size:0.9rem;"></div>
+        </div>
+        
+        <!-- Live Traffic Analytics -->
+        <div class="panel" style="border-left: 4px solid #8b5cf6;">
+            <h4 style="margin:0 0 10px 0; color:#8b5cf6;">📊 Live Traffic & Usage Analytics</h4>
+            <div style="display:flex; gap:15px; flex-wrap:wrap;">
+                <div style="flex:1; background:#f3f4f6; padding:15px; border-radius:8px; text-align:center;">
+                    <div style="font-size:2.2rem; font-weight:bold; color:#10b981;" id="liveVisitorCount">1</div>
+                    <div style="font-size:0.85rem; color:#475569; font-weight:bold; margin-top:5px;">🟢 LIVE ACTIVE DEVICES</div>
+                </div>
+                <div style="flex:1; background:#f3f4f6; padding:15px; border-radius:8px; text-align:center;">
+                    <div style="font-size:2.2rem; font-weight:bold; color:#3b82f6;" id="totalOpensCount">0</div>
+                    <div style="font-size:0.85rem; color:#475569; font-weight:bold; margin-top:5px;">📱 TOTAL APP OPENS</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Password Security Settings (Supabase Auth) -->
+        <div class="panel" style="border-left: 4px solid var(--danger);">
+            <h4 style="margin:0 0 8px 0; color:var(--danger); display:flex; justify-content:space-between; align-items:center;">
+                <span>🔐 Update Admin Password</span>
+                <span style="font-size:0.75rem; color:#64748b; font-weight:normal;">Synced via Supabase Auth</span>
+            </h4>
+            <p style="font-size:0.8rem; color:#475569; margin: 0 0 10px 0;">
+                Updating this password changes your Supabase login across <b>all</b> devices instantly.
+            </p>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <input type="password" id="newPassInput" class="input-field" placeholder="Enter New Password (6+ chars)" style="margin-bottom:0; max-width:260px;">
+                <button id="updatePassBtn" class="btn" style="background:var(--danger); color:white; width:auto; padding:10px 16px; white-space:nowrap;" onclick="updateAdminPassword()">Update Password</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3 style="margin-top:0;">🎨 Theme Preference</h3>
+            <div class="theme-selector">
+                <div class="theme-btn" style="background:#fff; color:#000;" onclick="changeTheme('light')">Clean Light</div>
+                <div class="theme-btn" style="background:#1e3a8a; color:#fff;" onclick="changeTheme('tech')">Tech Blue</div>
+                <div class="theme-btn" style="background:#222; color:#fff;" onclick="changeTheme('dark')">Industrial Dark</div>
+            </div>
+            <label style="display:block; margin:15px 0 6px 0; font-weight:bold; font-size:0.9rem;">Header Banner Background Image</label>
+            <input type="file" id="headerBgImage" accept="image/*" style="display:block; margin-bottom:10px;">
+            <button class="btn" style="background:var(--danger); color:white; width:auto; padding:6px 12px; font-size:0.85rem;" onclick="removeHeaderImage()">Reset to Default Color</button>
+        </div>
+
+        <div class="panel">
+            <h3 id="formTitle" style="margin-top:0;">Stock Item Manager</h3>
+            <input type="hidden" id="editId">
+            <input type="text" id="pName" class="input-field" placeholder="Model Name / Specification">
+            <input type="number" id="pCP" class="input-field" placeholder="Cost Price (₹)">
+            <input type="number" id="pSP" class="input-field" placeholder="Selling Price (Retail Base Value ₹)">
+            <input type="number" id="pGst" class="input-field" placeholder="GST Rate For Product (%)" min="0" max="100" value="0">
+            <input type="number" id="pStock" class="input-field" placeholder="Stock Quantity">
+            
+            <label style="display:block; margin-bottom:8px; font-weight:bold; font-size:0.85rem; color:#64748b;">Product Camera Photo (High Quality)</label>
+            <input type="file" id="pImage" accept="image/*" style="margin-bottom:12px; display:block;">
+            <img id="adminPreview" onclick="zoomImg(this.src)" src="" style="width:70px; height:70px; object-fit:cover; display:none; border-radius:8px; margin-bottom:12px; cursor:zoom-in; border:1px solid #ccc;">
+            
+            <button class="btn" id="saveBtn" style="background:var(--success); color:white" onclick="saveProductToCloud()">COMMIT ITEM DATA TO CLOUD</button>
+            <button class="btn" id="cancelEditBtn" style="background:#e2e8f0; color:inherit; display:none; margin-top:5px;" onclick="clearForm()">Cancel Edit</button>
+        </div>
+
+        <div class="panel" style="background:rgba(51, 65, 85, 0.05);">
+            <h4 style="margin-top:0;">Database Cloud Utility Tools</h4>
+            <button class="btn" style="background:#475569; color:white; margin-bottom:12px;" onclick="downloadBackup()">Export Data Ledger (.json)</button>
+            <button id="btnCleanDupes" class="btn" style="background:var(--danger); color:white; margin-bottom:12px;" onclick="cleanDuplicates()">🧹 Auto-Remove Duplicates from Cloud</button>
+            
+            <label style="display:block; font-weight:bold; font-size:0.85rem; margin-bottom:6px; color:#475569;">
+                Import / Merge JSON Directly to Supabase Cloud:
+            </label>
+            <input type="file" id="restoreFile" accept=".json" style="padding: 8px; background: white; border-radius: 6px; border: 1px solid #cbd5e1; width: 100%; box-sizing: border-box;">
+            <button class="btn" id="importBtn" style="background:var(--success); color:white; margin-top:10px;" onclick="triggerRestore()">🚀 PUSH IMPORTED JSON DIRECTLY TO CLOUD</button>
+        </div>
+
+        <div class="panel" style="overflow-x:auto;">
+            <h3 style="margin-bottom:10px;">Live Cloud Asset Matrix (<span id="assetCountBadge">0</span>)</h3>
+            <input type="text" class="input-field" id="matrixSearch" onkeyup="filterMatrix()" placeholder="🔍 Search components inside asset matrix for quick edit...">
+            
+            <table id="adminTable">
+                <thead>
+                    <tr>
+                        <th>S.No.</th>
+                        <th>Component Model</th>
+                        <th>Cost (CP)</th>
+                        <th>Retail (SP)</th>
+                        <th>GST</th>
+                        <th>Available Stock</th>
+                        <th>Date Added</th>
+                        <th>Modify Operations</th>
+                    </tr>
+                </thead>
+                <tbody id="adminTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    function showToast(message, isError = false) {
+        const toast = document.getElementById('customToast');
+        toast.innerText = message;
+        toast.style.background = isError ? "var(--danger)" : "var(--success)";
+        toast.style.display = "block";
+        setTimeout(() => { toast.style.display = "none"; }, 3500);
+    }
+
+    let SUPABASE_URL = "https://ehwiezuvbhdacrqifivj.supabase.co";
+    let SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVod2llenV2YmhkYWNycWlmaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1MTk3MDcsImV4cCI6MjEwOTA5NTcwN30.v92FkYEcmLoc88kG7nQBT9ClFNlrRcFKzmAZAtQI4mA";
+    
+    localStorage.setItem('chaurasiya_sb_url', SUPABASE_URL);
+    localStorage.setItem('chaurasiya_sb_key', SUPABASE_KEY);
+
+    let dbClient = (window.supabase && SUPABASE_URL && SUPABASE_KEY) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+    let isAuthenticated = false;
+
+    function applyAuthUI(session) {
+        const authBadge = document.getElementById('authStatusBadge');
+        if (session && session.user) {
+            isAuthenticated = true;
+            document.getElementById('loginArea').style.display = 'none';
+            document.getElementById('adminContent').style.display = 'block';
+            document.getElementById('loggedInEmailDisplay').innerText = session.user.email;
+            document.getElementById('cfgSupabaseUrl').value = SUPABASE_URL;
+            document.getElementById('cfgSupabaseKey').value = SUPABASE_KEY;
+            authBadge.innerText = "🔓 Admin Active";
+            authBadge.style.background = "#10b981";
+        } else {
+            isAuthenticated = false;
+            document.getElementById('loginArea').style.display = 'block';
+            document.getElementById('adminContent').style.display = 'none';
+            authBadge.innerText = "🔒 Guest Mode";
+            authBadge.style.background = "rgba(255,255,255,0.2)";
+        }
+    }
+
+    async function checkAuthSession() {
+        if (!dbClient) return;
+        const { data: { session } } = await dbClient.auth.getSession();
+        applyAuthUI(session);
+        await fetchCloudData();
+    }
+
+    async function loginAdmin() {
+        const email = document.getElementById('adminEmail').value.trim();
+        const password = document.getElementById('adminPass').value;
+        const btn = document.getElementById('loginBtn');
+
+        if (!email || !password) {
+            showToast("Please enter both Email and Password!", true);
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerText = "Verifying with Supabase...";
+
+        try {
+            const { data, error } = await dbClient.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            
+            document.getElementById('adminPass').value = "";
+            applyAuthUI(data.session);
+            showToast("Login Successful! Admin Control Unlocked.");
+            await fetchCloudData();
+        } catch (err) {
+            showToast("Login Failed: " + err.message, true);
+        }
+
+        btn.disabled = false;
+        btn.innerText = "Unlock Control Panel";
+    }
+
+    async function logoutAdmin() {
+        if (dbClient) await dbClient.auth.signOut();
+        salesHistory = [];
+        applyAuthUI(null);
+        showToast("Logged out securely.");
+        renderAll();
+    }
+
+    async function updateAdminPassword() {
+        const input = document.getElementById('newPassInput');
+        const btn = document.getElementById('updatePassBtn');
+        const newPassword = input.value.trim();
+
+        if (!newPassword || newPassword.length < 6) {
+            showToast("Password must be at least 6 characters!", true);
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerText = "Updating...";
+
+        try {
+            const { error } = await dbClient.auth.updateUser({ password: newPassword });
+            if (error) throw error;
+            input.value = "";
+            showToast("Admin Password Updated across all devices!");
+        } catch (err) {
+            showToast("Error updating password: " + err.message, true);
+        }
+
+        btn.disabled = false;
+        btn.innerText = "Update Password";
+    }
+
+    document.getElementById('adminPass').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') loginAdmin();
+    });
+
+    function updateCloudConfig() {
+        const newUrl = document.getElementById('cfgSupabaseUrl').value.trim();
+        const newKey = document.getElementById('cfgSupabaseKey').value.trim();
+        if(!newUrl || !newKey) {
+            showToast("Please provide both URL and Key.", true);
+            return;
+        }
+        SUPABASE_URL = newUrl;
+        SUPABASE_KEY = newKey;
+        localStorage.setItem('chaurasiya_sb_url', SUPABASE_URL);
+        localStorage.setItem('chaurasiya_sb_key', SUPABASE_KEY);
+        
+        dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        showToast("Cloud Credentials Saved!");
+        checkAuthSession();
+    }
+
+    async function testCloudConnection() {
+        const resDiv = document.getElementById('cloudTestResult');
+        resDiv.innerHTML = "<span style='color:#3b82f6;'>Testing connection to Supabase...</span>";
+        if (!dbClient) {
+            resDiv.innerHTML = "<span style='color:var(--danger);'>❌ Client not configured.</span>";
+            return;
+        }
+        try {
+            const { data, error } = await dbClient.from('products').select('id').limit(1);
+            if (error) resDiv.innerHTML = `<span style='color:var(--danger);'>❌ Connection Error: ${error.message}</span>`;
+            else resDiv.innerHTML = `<span style='color:var(--success);'>✅ Success! Live connection established securely.</span>`;
+        } catch (e) {
+            resDiv.innerHTML = `<span style='color:var(--danger);'>❌ Network Error: ${e.message}</span>`;
+        }
+    }
+
+    let inventory = [];
+    let salesHistory = [];
+    let currentTheme = localStorage.getItem('chaurasiya_theme') || "light";
+    let savedHeaderImg = localStorage.getItem('chaurasiya_header_img') || "";
+    let cart = [];
+    let compressedImageBlob = null;
+    let currentPreviewUrl = "";
+
+    document.body.className = currentTheme !== 'light' ? 'theme-' + currentTheme : '';
+    if (savedHeaderImg) {
+        document.getElementById('mainHeader').style.backgroundImage = `url(${savedHeaderImg})`;
+    }
+
+    function compressImage(file, maxWidth = 1600, quality = 0.92) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = (event) => {
+                const img = new Image();
+                img.src = event.target.result;
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    let width = img.width;
+                    let height = img.height;
+                    if (width > maxWidth) {
+                        height = Math.round((height * maxWidth) / width);
+                        width = maxWidth;
+                    }
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    canvas.toBlob((blob) => {
+                        resolve({ blob, dataUrl: canvas.toDataURL('image/jpeg', quality) });
+                    }, 'image/jpeg', quality);
+                };
+                img.onerror = reject;
+            };
+            reader.onerror = reject;
+        });
+    }
+
+    document.getElementById('pImage').addEventListener('change', async function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+            const badge = document.getElementById('cloudStatusBadge');
+            badge.innerText = "Preparing HD photo...";
+            const result = await compressImage(file, 1600, 0.92);
+            compressedImageBlob = result.blob;
+            currentPreviewUrl = result.dataUrl;
+            document.getElementById('adminPreview').src = currentPreviewUrl;
+            document.getElementById('adminPreview').style.display = 'block';
+            badge.innerText = "Cloud Online";
+        } catch (err) {
+            showToast("Error processing image: " + err.message, true);
+        }
+    });
+
+    document.getElementById('headerBgImage').addEventListener('change', function(e) {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            const base64Img = reader.result;
+            localStorage.setItem('chaurasiya_header_img', base64Img);
+            document.getElementById('mainHeader').style.backgroundImage = `url(${base64Img})`;
+            showToast("Header banner loaded!");
+        };
+        if (e.target.files[0]) reader.readAsDataURL(e.target.files[0]);
+    });
+
+    function removeHeaderImage() {
+        localStorage.removeItem('chaurasiya_header_img');
+        document.getElementById('mainHeader').style.backgroundImage = "none";
+        document.getElementById('headerBgImage').value = "";
+        showToast("Header reset to default color.");
+    }
+
+    function changeTheme(themeName) {
+        currentTheme = themeName;
+        localStorage.setItem('chaurasiya_theme', themeName);
+        document.body.className = themeName !== 'light' ? 'theme-' + themeName : '';
+    }
+
+    function zoomImg(src) {
+        if (!src || src.includes('via.placeholder')) return;
+        document.getElementById('zoomedImg').src = src;
+        document.getElementById('imgModal').style.display = 'flex';
+    }
+    function closeZoom() { document.getElementById('imgModal').style.display = 'none'; }
+
+    function showPage(pageId, tabEl) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active-page'));
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active-tab'));
+        document.getElementById(pageId).classList.add('active-page');
+        tabEl.classList.add('active-tab');
+        renderAll();
+    }
+
+    async function fetchCloudData() {
+        const badge = document.getElementById('cloudStatusBadge');
+        if (!dbClient) {
+            badge.innerText = "Config Required";
+            badge.style.background = "#f59e0b";
+            return;
+        }
+        try {
+            badge.innerText = "Syncing Cloud...";
+            badge.style.background = "#3b82f6";
+            const { data: prodData, error: prodErr } = await dbClient.from('products').select('*').order('id', { ascending: true });
+            
+            if (!prodErr && prodData) {
+                inventory = prodData
+                    .filter(p => p.name !== '__SYSTEM_CONFIG_PIN__')
+                    .sort((a, b) => a.name.localeCompare(b.name));
+            }
+            
+            if (isAuthenticated) {
+                const { data: salesData, error: salesErr } = await dbClient.from('sales').select('*').order('id', { ascending: false });
+                if (!salesErr && salesData) salesHistory = salesData;
+            } else {
+                salesHistory = [];
+            }
+
+            if (prodErr) {
+                badge.innerText = "Connection Failed";
+                badge.style.background = "var(--danger)";
+            } else {
+                badge.innerText = "Cloud Online";
+                badge.style.background = "var(--success)";
+            }
+        } catch (err) {
+            badge.innerText = "Error Connecting";
+            badge.style.background = "var(--danger)";
+        }
+        renderAll();
+    }
+
+    async function saveProductToCloud() {
+        const nameVal = document.getElementById('pName').value.trim();
+        const spVal = parseInt(document.getElementById('pSP').value);
+        const cpVal = parseInt(document.getElementById('pCP').value) || 0;
+        const gstVal = parseInt(document.getElementById('pGst').value) || 0;
+        const stockVal = parseInt(document.getElementById('pStock').value) || 0;
+        const editId = document.getElementById('editId').value;
+
+        if (!nameVal || isNaN(spVal)) {
+            showToast("Name and Selling Price are mandatory!", true);
+            return;
+        }
+        const saveBtn = document.getElementById('saveBtn');
+        saveBtn.disabled = true;
+        saveBtn.innerText = "Syncing to Cloud...";
+        let uploadedImageUrl = currentPreviewUrl;
+
+        try {
+            if (editId === "") {
+                const newItem = { 
+                    name: nameVal, 
+                    sp: spVal, 
+                    cp: cpVal, 
+                    gst: gstVal, 
+                    stock: stockVal, 
+                    sold: 0, 
+                    img_url: uploadedImageUrl 
+                };
+                if (dbClient) {
+                    let { error } = await dbClient.from('products').insert([newItem]);
+                    if (error) throw error;
+                }
+            } else {
+                const updatedFields = { 
+                    name: nameVal, 
+                    sp: spVal, 
+                    cp: cpVal, 
+                    gst: gstVal, 
+                    stock: stockVal, 
+                    img_url: uploadedImageUrl 
+                };
+                if (dbClient) {
+                    const { error } = await dbClient.from('products').update(updatedFields).eq('id', editId);
+                    if (error) throw error;
+                }
+            }
+            showToast("Product saved successfully to cloud!");
+        } catch (err) {
+            showToast("Save error: " + err.message, true);
+        }
+
+        saveBtn.disabled = false;
+        saveBtn.innerText = "COMMIT ITEM DATA TO CLOUD";
+        clearForm();
+        await fetchCloudData();
+    }
+
+    async function deleteProduct(idx) {
+        const item = inventory[idx];
+        const badge = document.getElementById('cloudStatusBadge');
+        badge.innerText = "Deleting Item...";
+        badge.style.background = "#f59e0b";
+
+        try {
+            if (dbClient && item.id) {
+                const { error } = await dbClient.from('products').delete().eq('id', item.id);
+                if (error) throw error;
+            }
+            showToast("Item permanently deleted!");
+            await fetchCloudData();
+        } catch (err) {
+            showToast("Error deleting: " + err.message, true);
+            badge.innerText = "Cloud Online";
+            badge.style.background = "var(--success)";
+        }
+    }
+
+    async function cleanDuplicates() {
+        const btn = document.getElementById('btnCleanDupes');
+        const badge = document.getElementById('cloudStatusBadge');
+        btn.disabled = true;
+        btn.innerText = "⏳ Scanning Database...";
+        badge.innerText = "Scanning Duplicates...";
+        badge.style.background = "#f59e0b";
+        
+        try {
+            if (!dbClient) throw new Error("Cloud client not connected.");
+
+            const { data: freshItems, error: fetchErr } = await dbClient.from('products').select('id, name');
+            if (fetchErr) throw fetchErr;
+
+            const nameGroups = {};
+            freshItems.forEach(item => {
+                if (item.name === '__SYSTEM_CONFIG_PIN__') return;
+                const lowerName = String(item.name || "").toLowerCase().trim();
+                if(!nameGroups[lowerName]) nameGroups[lowerName] = [];
+                nameGroups[lowerName].push(item);
+            });
+
+            const idsToDelete = [];
+            Object.keys(nameGroups).forEach(name => {
+                const group = nameGroups[name];
+                if (group.length > 1) {
+                    group.sort((a, b) => Number(b.id) - Number(a.id));
+                    for (let i = 1; i < group.length; i++) {
+                        if (group[i].id) idsToDelete.push(group[i].id);
+                    }
+                }
+            });
+
+            if (idsToDelete.length === 0) {
+                showToast("Your database is already perfectly clean!");
+                btn.disabled = false;
+                btn.innerText = "🧹 Auto-Remove Duplicates from Cloud";
+                badge.innerText = "Cloud Online";
+                badge.style.background = "var(--success)";
+                return;
+            }
+
+            btn.innerText = `⏳ Removing ${idsToDelete.length} duplicates...`;
+            badge.innerText = `Deleting ${idsToDelete.length} items...`;
+
+            let successCount = 0;
+            for (let id of idsToDelete) {
+                const { error } = await dbClient.from('products').delete().eq('id', id);
+                if (!error) successCount++;
+            }
+            
+            showToast(`Cleaned ${successCount} duplicates!`);
+            btn.disabled = false;
+            btn.innerText = "🧹 Auto-Remove Duplicates from Cloud";
+            await fetchCloudData();
+        } catch (err) {
+            showToast("Error: " + err.message, true);
+            btn.disabled = false;
+            btn.innerText = "🧹 Auto-Remove Duplicates from Cloud";
+            badge.innerText = "Cloud Online";
+            badge.style.background = "var(--success)";
+        }
+    }
+
+    function addToCart(idx) {
+        const invItem = inventory[idx];
+        const itemId = invItem.id || idx;
+        if ((invItem.stock - (invItem.sold || 0)) <= 0) {
+            showToast("This item is out of stock!", true);
+            return;
+        }
+        const existing = cart.find(item => String(item.id) === String(itemId));
+        if (existing) {
+            if (existing.qty >= (invItem.stock - (invItem.sold || 0))) {
+                showToast("Cannot exceed available stock!", true);
+                return;
+            }
+            existing.qty++;
+        } else {
+            cart.push({ id: itemId, invIndex: idx, name: invItem.name, price: invItem.sp, gstRate: invItem.gst || 0, qty: 1 });
+        }
+        updateCartUI();
+    }
+
+    function updateCartUI() {
+        const cartDiv = document.getElementById('billing-cart');
+        const cartBody = document.getElementById('cartItemsBody');
+        if (cart.length === 0) {
+            cartDiv.style.display = 'none';
+            return;
+        }
+        cartDiv.style.display = 'block';
+        let subtotal = 0;
+        let totalGstAmount = 0;
+        const includeGst = document.getElementById('cartGstToggle').checked;
+
+        cartBody.innerHTML = cart.map((item, i) => {
+            const baseTotal = item.price * item.qty;
+            const appliedGstRate = includeGst ? item.gstRate : 0;
+            const calculatedGst = Math.round(baseTotal * (appliedGstRate / 100));
+            const rowTotal = baseTotal + calculatedGst;
+            subtotal += baseTotal;
+            totalGstAmount += calculatedGst;
+            return `<tr>
+                <td style="font-weight:600;">${item.name}</td>
+                <td><input type="number" class="qty-input" value="${item.qty}" min="1" onchange="updateQty(${i}, this.value)"></td>
+                <td>₹${baseTotal}</td>
+                <td>${appliedGstRate}%</td>
+                <td><b>₹${rowTotal}</b></td>
+                <td><button onclick="removeFromCart(${i})" style="color:var(--danger); border:none; background:none; font-weight:bold; cursor:pointer;">✕</button></td>
+            </tr>`;
+        }).join('');
+
+        const finalTotal = subtotal + totalGstAmount;
+        document.getElementById('taxBreakoutDisplay').innerHTML = includeGst ? `Base Amount: ₹${subtotal} | Tax (GST): ₹${totalGstAmount}` : `Tax Exempted`;
+        document.getElementById('cartTotal').innerText = "Total Invoice: ₹" + finalTotal;
+    }
+
+    function updateQty(cartIdx, newQty) {
+        const target = cart[cartIdx];
+        const invItem = inventory.find(x => String(x.id) === String(target.id));
+        if(!invItem) return;
+        const maxAvailable = invItem.stock - (invItem.sold || 0);
+        let parsedQty = parseInt(newQty) || 1;
+        if (parsedQty > maxAvailable) parsedQty = maxAvailable;
+        cart[cartIdx].qty = parsedQty;
+        updateCartUI();
+    }
+
+    function removeFromCart(cartIdx) { cart.splice(cartIdx, 1); updateCartUI(); }
+    function clearCart() { cart = []; updateCartUI(); }
+
+    async function confirmMultiSale() {
+        if (!isAuthenticated) {
+            showToast("Please login in Admin Control first to generate a bill!", true);
+            return;
+        }
+
+        let subtotal = 0;
+        let totalGstAmount = 0;
+        const includeGst = document.getElementById('cartGstToggle').checked;
+        const saleItems = [];
+        
+        for (let cartItem of cart) {
+            const invItem = inventory.find(x => String(x.id) === String(cartItem.id));
+            if (!invItem || (invItem.stock - (invItem.sold || 0)) < cartItem.qty) {
+                showToast(`Insufficient quantity for: ${cartItem.name}`, true);
+                return;
+            }
+            const baseTotal = cartItem.price * cartItem.qty;
+            const appliedGstRate = includeGst ? cartItem.gstRate : 0;
+            const calculatedGst = Math.round(baseTotal * (appliedGstRate / 100));
+            subtotal += baseTotal;
+            totalGstAmount += calculatedGst;
+            saleItems.push({ id: invItem.id, name: cartItem.name, qty: cartItem.qty, price: cartItem.price, gstRate: appliedGstRate, gstCalculated: calculatedGst });
+            invItem.sold = (invItem.sold || 0) + cartItem.qty;
+            if ((invItem.stock - invItem.sold) <= 2) { try { document.getElementById('lowStockSound').play(); } catch(e){} }
+        }
+
+        const saleRecord = { invoice_time: new Date().toISOString(), subtotal, gst_total: totalGstAmount, total: subtotal + totalGstAmount, gst_applied: includeGst, items: saleItems };
+
+        try {
+            if (dbClient) {
+                const { error: saleErr } = await dbClient.from('sales').insert([saleRecord]);
+                if (saleErr) throw saleErr;
+                for (let item of saleItems) {
+                    const invItem = inventory.find(x => String(x.id) === String(item.id));
+                    if (invItem && invItem.id) {
+                        const { error: prodErr } = await dbClient.from('products').update({ sold: invItem.sold }).eq('id', invItem.id);
+                        if (prodErr) throw prodErr;
+                    }
+                }
+            }
+            clearCart();
+            showToast("Transaction Registered!");
+            await fetchCloudData();
+        } catch (err) {
+            showToast("Sale Error: " + err.message, true);
+        }
+    }
+
+    function generateBill(hIdx) {
+        const sale = salesHistory[hIdx];
+        const rawTime = sale.invoice_time || sale.time || new Date().toISOString();
+        document.getElementById('billTime').innerText = new Date(rawTime).toLocaleString();
+        document.getElementById('billTotalDisplay').innerText = "Grand Total Amount: ₹" + sale.total;
+        
+        document.getElementById('billItemsContainer').innerHTML = `
+            <table style="width:100%; font-family:monospace;">
+                <thead><tr style="border-bottom:1px dashed #000;"><th style="color:#000;">Item Spec</th><th style="color:#000;">Qty</th><th style="color:#000;">Rate</th><th style="color:#000;">Ext. Price</th></tr></thead>
+                <tbody>
+                    ${(sale.items || []).map(i => {
+                        const baseVal = i.price * i.qty;
+                        return `<tr style="border-bottom:1px dashed #eee;">
+                            <td style="padding:6px 0;">${i.name}</td><td>${i.qty}</td><td>₹${i.price}</td><td>₹${baseVal + (i.gstCalculated || 0)}</td>
+                        </tr>`
+                    }).join('')}
+                </tbody>
+            </table>`;
+            
+        if (sale.gst_applied || sale.gstApplied) {
+            document.getElementById('billTaxContainer').innerHTML = `<p style="margin: 2px 0;">Base: ₹${sale.subtotal} | Tax: ₹${sale.gst_total ?? 0}</p>`;
+        } else {
+            document.getElementById('billTaxContainer').innerHTML = `<p style="margin: 2px 0;">GST Not Included</p>`;
+        }
+            
+        document.getElementById('receipt-box').style.display = 'block';
+        window.scrollTo(0, document.body.scrollHeight);
+    }
+
+    async function undoSale(hIdx) {
+        if (!isAuthenticated) {
+            showToast("Admin login required to reverse sales!", true);
+            return;
+        }
+        const sale = salesHistory[hIdx];
+        for (let soldItem of (sale.items || [])) {
+            const invItem = inventory.find(i => i.name === soldItem.name);
+            if (invItem) {
+                invItem.sold = Math.max(0, (invItem.sold || 0) - soldItem.qty);
+                if (dbClient && invItem.id) await dbClient.from('products').update({ sold: invItem.sold }).eq('id', invItem.id);
+            }
+        }
+        if (dbClient && sale.id) await dbClient.from('sales').delete().eq('id', sale.id);
+        showToast("Sale reversed successfully.");
+        await fetchCloudData();
+    }
+
+    function downloadBackup() {
+        const blob = new Blob([JSON.stringify({inv: inventory, his: salesHistory})], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `Chaurasiya_Cloud_Ledger.json`;
+        a.click();
+    }
+
+    async function triggerRestore() {
+        const fileInput = document.getElementById('restoreFile');
+        const btn = document.getElementById('importBtn');
+        const file = fileInput.files[0];
+        if (!file) {
+            showToast("Please choose a JSON file first!", true);
+            return;
+        }
+        
+        btn.disabled = true;
+        btn.innerText = "⏳ Processing JSON... Please Wait";
+        document.getElementById('cloudStatusBadge').innerText = "Pushing JSON...";
+
+        const reader = new FileReader();
+        reader.onload = async function(e) {
+            try {
+                const parsed = JSON.parse(e.target.result);
+                let prodsToInsert = [];
+
+                if (Array.isArray(parsed)) prodsToInsert = parsed;
+                else if (parsed && typeof parsed === 'object') {
+                    if (Array.isArray(parsed.inv)) prodsToInsert = parsed.inv;
+                    else if (Array.isArray(parsed.products)) prodsToInsert = parsed.products;
+                }
+
+                if (prodsToInsert.length === 0) {
+                    showToast("No valid records found in JSON.", true);
+                    fileInput.value = ""; btn.disabled = false; btn.innerText = "🚀 PUSH IMPORTED JSON DIRECTLY TO CLOUD"; return;
+                }
+
+                const cleanedProducts = prodsToInsert.map(p => ({
+                    id: p.id ? Number(p.id) : null,
+                    name: String(p.name || p.product_name || p.model || "Unnamed").trim(),
+                    sp: parseInt(p.sp || p.price || 0) || 0, 
+                    cp: parseInt(p.cp || p.cost || 0) || 0,
+                    gst: parseInt(p.gst || 0) || 0, 
+                    stock: parseInt(p.stock || p.qty || 0) || 0, 
+                    sold: parseInt(p.sold || 0) || 0,
+                    img_url: p.img_url || p.img || ""
+                })).filter(p => p.name.length > 0 && p.name !== '__SYSTEM_CONFIG_PIN__');
+
+                let updateCount = 0;
+                let insertCount = 0;
+                let errorLog = "";
+
+                const existingCloudIds = new Set(inventory.map(i => String(i.id)));
+
+                for (let p of cleanedProducts) {
+                    if (p.id && existingCloudIds.has(String(p.id))) {
+                        const { error } = await dbClient.from('products').update({
+                            name: p.name, sp: p.sp, cp: p.cp, gst: p.gst, stock: p.stock, img_url: p.img_url, sold: p.sold
+                        }).eq('id', p.id);
+                        
+                        if (!error) updateCount++;
+                        else errorLog = error.message;
+                    } else {
+                        let newItem = { ...p };
+                        delete newItem.id;
+                        
+                        let { error } = await dbClient.from('products').insert([newItem]);
+                        if (!error) insertCount++;
+                        else errorLog = error.message;
+                    }
+                }
+
+                if (updateCount === 0 && insertCount === 0 && errorLog) {
+                    showToast(`Cloud Rejected Data: ${errorLog}`, true);
+                } else {
+                    showToast(`Success: ${updateCount} Updated, ${insertCount} Restored/Added!`);
+                }
+                
+                fileInput.value = "";
+                await fetchCloudData();
+                
+            } catch (err) {
+                showToast("Import error: " + err.message, true);
+            }
+            
+            btn.disabled = false;
+            btn.innerText = "🚀 PUSH IMPORTED JSON DIRECTLY TO CLOUD";
+        };
+        reader.readAsText(file);
+    }
+
+    function renderAll() {
+        const shopListEl = document.getElementById('shopList');
+        if (inventory.length === 0) {
+            shopListEl.innerHTML = `<div class='panel' style='text-align:center; color:#64748b;'>No electronic component inventories initialized yet.</div>`;
+        } else {
+            shopListEl.innerHTML = inventory.map((item, idx) => {
+                const available = (item.stock || 0) - (item.sold || 0);
+                const isLow = available <= 2;
+                const imgSrc = item.img_url || item.img || 'https://placehold.co/90x90/cbd5e1/64748b?text=No+Image';
+                return `
+                <div class="item-card">
+                    <img src="${imgSrc}" class="item-img" onclick="zoomImg(this.src)">
+                    <div style="flex:1">
+                        <div style="font-weight:bold; font-size:1.1rem; margin-bottom:2px;" class="shop-item-name">${item.name}</div>
+                        <div style="color:var(--secondary); font-weight:bold; font-size:1.05rem;">₹${item.sp}</div>
+                        <div>
+                            <span class="badge ${isLow ? 'stock-low' : 'stock-ok'}">${isLow ? '⚠️ Urgent Reorder: ' : 'In Stock: '}${available} units left</span>
+                            <span class="badge gst-badge">GST: ${item.gst || 0}%</span>
+                        </div>
+                        <br><button class="btn btn-sell" onclick="addToCart(${idx})">Select Component</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        const topTen = [...inventory].sort((a,b) => (b.sold || 0) - (a.sold || 0)).slice(0, 10);
+        document.getElementById('topTenBody').innerHTML = topTen.length ? topTen.map((item, i) => `
+            <tr><td>#${i+1}</td><td style="font-weight:600;">${item.name}</td><td><span style="color:var(--secondary); font-weight:bold;">${item.sold || 0}</span> units</td></tr>`).join('') : `<tr><td colspan="3" style="text-align:center;">No data yet.</td></tr>`;
+
+        const totalRev = salesHistory.reduce((sum, s) => sum + Number(s.total || 0), 0);
+        document.getElementById('totalRevenue').innerText = "₹" + totalRev.toLocaleString('en-IN');
+        
+        if (!isAuthenticated) {
+            document.getElementById('historyTableBody').innerHTML = `<tr><td colspan="4" style="text-align:center; color:#64748b;">🔒 Login in Admin Control to view the sales journal.</td></tr>`;
+        } else {
+            document.getElementById('historyTableBody').innerHTML = salesHistory.length ? salesHistory.map((s, i) => {
+                const rawTime = s.invoice_time || s.time || new Date().toISOString();
+                const itemCount = (s.items || []).reduce((acc, current) => acc + (current.qty || 0), 0);
+                return `
+                <tr>
+                    <td>${new Date(rawTime).toLocaleTimeString()}</td><td>${itemCount} items</td>
+                    <td style="font-weight:bold; color:var(--primary)">₹${s.total}</td>
+                    <td>
+                        <button class="btn" style="background:var(--primary); color:white; display:inline-block; width:auto; padding:5px 10px; margin:2px; font-size:0.8rem;" onclick="generateBill(${i})">Invoice</button>
+                        <button class="btn" style="background:var(--danger); color:white; display:inline-block; width:auto; padding:5px 10px; margin:2px; font-size:0.8rem;" onclick="undoSale(${i})">Drop</button>
+                    </td>
+                </tr>`;
+            }).join('') : `<tr><td colspan="4" style="text-align:center;">No sales parsed.</td></tr>`;
+        }
+
+        document.getElementById('assetCountBadge').innerText = inventory.length;
+
+        document.getElementById('adminTableBody').innerHTML = inventory.length ? inventory.map((item, idx) => `
+            <tr class="matrix-row">
+                <td style="font-weight:bold; color:#64748b;">${idx + 1}</td>
+                <td class="matrix-name" style="font-weight:600;">${item.name}</td>
+                <td style="color:#475569;">₹${item.cp || 0}</td>
+                <td style="color:var(--secondary); font-weight:600;">₹${item.sp || 0}</td>
+                <td>${item.gst || 0}%</td>
+                <td>${(item.stock || 0) - (item.sold || 0)} units</td>
+                <td style="color:#64748b; font-size:0.8rem;">${(item.created_at || item.date_added) ? new Date(item.created_at || item.date_added).toLocaleDateString() : '01/11/2026'}</td>
+                <td>
+                    <button class="btn" style="background:var(--primary); color:white; display:inline-block; width:auto; padding:5px 10px; font-size:0.8rem;" onclick="editProduct(${idx})">Edit</button>  
+                    <button class="btn" style="background:var(--danger); color:white; display:inline-block; width:auto; padding:5px 10px; font-size:0.8rem;" onclick="deleteProduct(${idx})">✕</button>
+                </td>
+            </tr>`).join('') : `<tr><td colspan="8" style="text-align:center;">Inventory empty.</td></tr>`;
+            
+        filterShop(); filterMatrix();
+    }
+
+    function editProduct(idx) {
+        const item = inventory[idx];
+        document.getElementById('pName').value = item.name;
+        document.getElementById('pCP').value = item.cp;
+        document.getElementById('pSP').value = item.sp;
+        document.getElementById('pGst').value = item.gst || 0;
+        document.getElementById('pStock').value = item.stock;
+        document.getElementById('editId').value = item.id || idx;
+        currentPreviewUrl = item.img_url || item.img || "";
+        document.getElementById('adminPreview').src = currentPreviewUrl;
+        document.getElementById('adminPreview').style.display = currentPreviewUrl ? 'block' : 'none';
+        document.getElementById('formTitle').innerText = "Modify Component";
+        document.getElementById('cancelEditBtn').style.display = 'block';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function filterShop() {
+        let searchWords = document.getElementById('shopSearch').value.toLowerCase().trim().split(/\s+/).filter(w => w.length > 0);
+        document.querySelectorAll('.item-card').forEach(card => {
+            let itemName = card.querySelector('.shop-item-name').innerText.toLowerCase();
+            card.style.display = (searchWords.length === 0 || searchWords.every(w => itemName.includes(w))) ? "flex" : "none";
+        });
+    }
+
+    function filterMatrix() {
+        let searchWords = document.getElementById('matrixSearch').value.toLowerCase().trim().split(/\s+/).filter(w => w.length > 0);
+        document.querySelectorAll('.matrix-row').forEach(row => {
+            let nameText = row.querySelector('.matrix-name').innerText.toLowerCase();
+            row.style.display = (searchWords.length === 0 || searchWords.every(w => nameText.includes(w))) ? "" : "none";
+        });
+    }
+
+    function clearForm() {
+        ['pName', 'pCP', 'pSP', 'pStock', 'editId'].forEach(id => document.getElementById(id).value = "");
+        document.getElementById('pGst').value = "18"; document.getElementById('pImage').value = "";
+        document.getElementById('adminPreview').style.display = 'none';
+        document.getElementById('formTitle').innerText = "Stock Item Manager";
+        document.getElementById('cancelEditBtn').style.display = 'none';
+        compressedImageBlob = null; currentPreviewUrl = "";
+    }
+
+    let localOpens = parseInt(localStorage.getItem('chaurasiya_app_opens') || "0");
+    localOpens++; localStorage.setItem('chaurasiya_app_opens', localOpens);
+    const mySessionId = 'device-' + Math.random().toString(36).substr(2, 9);
+    let liveChannel = null;
+
+    function initRealtimeAnalytics() {
+        const totalOpensEl = document.getElementById('totalOpensCount');
+        if (totalOpensEl) totalOpensEl.innerText = localOpens;
+        
+        if (dbClient && !liveChannel) {
+            liveChannel = dbClient.channel('store-visitors', { config: { presence: { key: mySessionId } } });
+            liveChannel.on('presence', { event: 'sync' }, () => {
+                const state = liveChannel.presenceState();
+                const displayEl = document.getElementById('liveVisitorCount');
+                if(displayEl) displayEl.innerText = Object.keys(state).length;
+            });
+            liveChannel.subscribe(async (status) => {
+                if (status === 'SUBSCRIBED') await liveChannel.track({ online_at: new Date().toISOString() });
+            });
+        }
+    }
+
+    checkAuthSession();
+    initRealtimeAnalytics();
+
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js');
+        });
+    }
+</script>
+</body>
+</html>
