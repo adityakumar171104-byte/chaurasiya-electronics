@@ -849,6 +849,7 @@
             <button class="btn" style="background:#475569; color:white; margin-bottom:12px;" onclick="downloadBackup()">Export Data Ledger (.json)</button>
             <button id="btnCleanDupes" class="btn" style="background:var(--danger); color:white; margin-bottom:12px;" onclick="cleanDuplicates()">🧹 Auto-Remove Duplicates from Cloud</button>
             <button id="btnSetAllGst18" class="btn" style="background:#0369a1; color:white; margin-bottom:12px;" onclick="setAllProductsGst18()">⚡ Set All Existing Products to 18% GST</button>
+            <button id="btnSyncMeta" class="btn" style="background:#7c3aed; color:white; margin-bottom:12px;" onclick="syncMetaNow()">🔄 Sync Categories & Drawers to All Devices</button>
             
             <label style="display:block; font-weight:bold; font-size:0.85rem; margin-bottom:6px; color:#475569;">
                 Import / Merge JSON Directly to Supabase Cloud:
@@ -872,6 +873,7 @@
                         <th>Retail (SP)</th>
                         <th>GST</th>
                         <th>Available Stock</th>
+                        <th>Date Added</th>
                         <th>Modify</th>
                     </tr>
                 </thead>
@@ -966,6 +968,7 @@
         if (!getAllCategories().some(c => c.value.toLowerCase() === clean.toLowerCase())) {
             customCategories.push(clean);
             localStorage.setItem('chaurasiya_custom_cats', JSON.stringify(customCategories));
+            pushMetaToCloud();
             showToast(`Category "${clean}" added!`);
         }
         renderCategoryUI();
@@ -1102,6 +1105,60 @@
         if (clean) drawerMap[String(idOrName)] = clean;
         else delete drawerMap[String(idOrName)];
         localStorage.setItem('chaurasiya_drawer_map', JSON.stringify(drawerMap));
+    }
+
+
+    // ========================================================================
+    // CLOUD SYNC FOR CATEGORIES & DRAWERS (Zero-SQL-Error via hidden config row)
+    // ========================================================================
+    const META_ROW_NAME = '__SYSTEM_CONFIG_META__';
+    let metaRowId = null;
+
+    async function pushMetaToCloud() {
+        if (!dbClient || !isAuthenticated) return;
+        const payload = JSON.stringify({
+            categories: categoryMap,
+            drawers: drawerMap,
+            customCats: customCategories
+        });
+        try {
+            if (metaRowId) {
+                await dbClient.from('products').update({ img_url: payload }).eq('id', metaRowId);
+            } else {
+                const { data } = await dbClient.from('products').insert([{
+                    name: META_ROW_NAME, sp: 0, cp: 0, gst: 0, stock: 0, sold: 0, img_url: payload
+                }]).select();
+                if (data && data[0]) metaRowId = data[0].id;
+            }
+        } catch (e) {
+            console.warn("Meta sync skipped:", e.message);
+        }
+    }
+
+    function loadMetaFromProducts(prodData) {
+        const metaRow = (prodData || []).find(p => p.name === META_ROW_NAME);
+        if (metaRow) {
+            metaRowId = metaRow.id;
+            try {
+                const parsed = JSON.parse(metaRow.img_url || '{}');
+                if (parsed.categories && typeof parsed.categories === 'object') {
+                    categoryMap = { ...parsed.categories, ...categoryMap };
+                    localStorage.setItem('chaurasiya_cat_map', JSON.stringify(categoryMap));
+                }
+                if (parsed.drawers && typeof parsed.drawers === 'object') {
+                    drawerMap = { ...parsed.drawers, ...drawerMap };
+                    localStorage.setItem('chaurasiya_drawer_map', JSON.stringify(drawerMap));
+                }
+                if (Array.isArray(parsed.customCats)) {
+                    parsed.customCats.forEach(c => {
+                        if (!customCategories.some(x => x.toLowerCase() === c.toLowerCase())) {
+                            customCategories.push(c);
+                        }
+                    });
+                    localStorage.setItem('chaurasiya_custom_cats', JSON.stringify(customCategories));
+                }
+            } catch (e) {}
+        }
     }
 
     // Low Stock Alert Settings
@@ -1529,8 +1586,9 @@
             const { data: prodData, error: prodErr } = await dbClient.from('products').select('*').order('id', { ascending: true });
             
             if (!prodErr && prodData) {
+                loadMetaFromProducts(prodData);
                 inventory = prodData
-                    .filter(p => p.name !== '__SYSTEM_CONFIG_PIN__')
+                    .filter(p => p.name !== '__SYSTEM_CONFIG_PIN__' && p.name !== META_ROW_NAME && p.name !== META_ROW_NAME)
                     .sort((a, b) => a.name.localeCompare(b.name));
             }
             
@@ -1596,6 +1654,7 @@
                     saveProductDrawer(editId, drawerVal);
                 }
             }
+            await pushMetaToCloud();
             showToast("Product saved successfully to cloud!");
         } catch (err) {
             showToast("Save error: " + err.message, true);
@@ -1627,7 +1686,21 @@
         }
     }
 
-        async function setAllProductsGst18() {
+        async function syncMetaNow() {
+        if (!isAuthenticated) {
+            showToast("Please login in Admin Control first!", true);
+            return;
+        }
+        const btn = document.getElementById('btnSyncMeta');
+        btn.disabled = true;
+        btn.innerText = "⏳ Syncing to Cloud...";
+        await pushMetaToCloud();
+        showToast("Categories & Drawers synced to ALL devices!");
+        btn.disabled = false;
+        btn.innerText = "🔄 Sync Categories & Drawers to All Devices";
+    }
+
+    async function setAllProductsGst18() {
         if (!isAuthenticated) {
             showToast("Please login in Admin Control first!", true);
             return;
@@ -1643,7 +1716,7 @@
             if (!dbClient) throw new Error("Cloud client not connected.");
             let updated = 0;
             for (let item of inventory) {
-                if (item.id && item.name !== '__SYSTEM_CONFIG_PIN__') {
+                if (item.id && item.name !== '__SYSTEM_CONFIG_PIN__' && item.name !== META_ROW_NAME) {
                     const { error } = await dbClient.from('products').update({ gst: 18 }).eq('id', item.id);
                     if (!error) updated++;
                 }
@@ -1674,7 +1747,7 @@
 
             const nameGroups = {};
             freshItems.forEach(item => {
-                if (item.name === '__SYSTEM_CONFIG_PIN__') return;
+                if (item.name === '__SYSTEM_CONFIG_PIN__' || item.name === META_ROW_NAME) return;
                 const lowerName = String(item.name || "").toLowerCase().trim();
                 if(!nameGroups[lowerName]) nameGroups[lowerName] = [];
                 nameGroups[lowerName].push(item);
@@ -2055,7 +2128,7 @@
                     stock: parseInt(p.stock || p.qty || 0) || 0, 
                     sold: parseInt(p.sold || 0) || 0,
                     img_url: p.img_url || p.img || ""
-                })).filter(p => p.name.length > 0 && p.name !== '__SYSTEM_CONFIG_PIN__');
+                })).filter(p => p.name.length > 0 && p.name !== '__SYSTEM_CONFIG_PIN__' && p.name !== META_ROW_NAME);
 
                 let updateCount = 0;
                 let insertCount = 0;
@@ -2182,11 +2255,12 @@
                 <td style="color:var(--secondary); font-weight:600;">₹${item.sp || 0}</td>
                 <td>${item.gst || 0}%</td>
                 <td>${(item.stock || 0) - (item.sold || 0)}</td>
+                <td style="color:#64748b; font-size:0.8rem;">${(item.created_at || item.date_added) ? new Date(item.created_at || item.date_added).toLocaleDateString('en-IN') : '—'}</td>
                 <td>
                     <button class="btn" style="background:var(--primary); color:white; display:inline-block; width:auto; padding:5px 10px; font-size:0.8rem;" onclick="editProduct(${idx})">Edit</button>  
                     <button class="btn" style="background:var(--danger); color:white; display:inline-block; width:auto; padding:5px 10px; font-size:0.8rem;" onclick="deleteProduct(${idx})">✕</button>
                 </td>
-            </tr>`).join('') : `<tr><td colspan="9" style="text-align:center;">Inventory empty.</td></tr>`;
+            </tr>`).join('') : `<tr><td colspan="10" style="text-align:center;">Inventory empty.</td></tr>`;
             
         filterMatrix();
     }
