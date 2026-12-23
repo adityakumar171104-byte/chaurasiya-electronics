@@ -377,6 +377,7 @@
         .stock-low { background: #fee2e2; color: var(--danger); border: 1px solid var(--danger); animation: blink 1.5s infinite; }
         .gst-badge { background: #e0f2fe; color: #0369a1; }
         .cat-badge { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+        .drawer-badge { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
         @keyframes blink { 50% { opacity: 0.6; } }
 
         .panel { 
@@ -833,6 +834,7 @@
             <input type="number" id="pSP" class="input-field" placeholder="Selling Price (Retail Base Value ₹)">
             <input type="number" id="pGst" class="input-field" placeholder="GST Rate For Product (%)" min="0" max="100" value="18">
             <input type="number" id="pStock" class="input-field" placeholder="Stock Quantity">
+            <input type="text" id="pDrawer" class="input-field" placeholder="Drawer / Rack Location (e.g., 1L, 4L, 8L)">
             
             <label style="display:block; margin-bottom:8px; font-weight:bold; font-size:0.85rem; color:#64748b;">Product Photos (Select 1 or multiple images — Slideable in Shop View)</label>
             <input type="file" id="pImage" accept="image/*" multiple style="margin-bottom:10px; display:block;">
@@ -865,6 +867,7 @@
                         <th>S.No.</th>
                         <th>Component Model</th>
                         <th>Category</th>
+                        <th>Drawer</th>
                         <th>Cost (CP)</th>
                         <th>Retail (SP)</th>
                         <th>GST</th>
@@ -986,6 +989,119 @@
     function saveProductCategory(idOrName, cat) {
         categoryMap[String(idOrName)] = cat;
         localStorage.setItem('chaurasiya_cat_map', JSON.stringify(categoryMap));
+    }
+
+    // ========================================================================
+    // DRAWER / RACK LOCATION MAP (Pre-loaded with Backlights 1L - 8L)
+    // ========================================================================
+    const DEFAULT_DRAWER_MAP = [
+        // Drawer 1L
+        { key: "12 led 3v 40", drawer: "1L" },
+        { key: "10 led 3v 4k 43", drawer: "1L / 2L" },
+        { key: "8 led 6v 42", drawer: "1L" },
+        { key: "11 led 6v 4k 43 tcl", drawer: "1L" },
+        { key: "6 led 3v 40", drawer: "1L / 8L" },
+        { key: "10 led 4k 43 tcl", drawer: "1L" },
+        { key: "11 led 43", drawer: "1L" },
+        { key: "7+7+6 led 42", drawer: "1L" },
+        // Drawer 2L
+        { key: "8 led 3v 42", drawer: "2L" },
+        { key: "8 led 3v 4k 40", drawer: "2L" },
+        { key: "8 led 3v 4k 42", drawer: "2L" },
+        { key: "10 led 40 3v", drawer: "2L" },
+        { key: "10 led 3v 40", drawer: "2L" },
+        { key: "10 led 42 3v", drawer: "2L" },
+        { key: "10 led 3v 42", drawer: "2L" },
+        { key: "9 led 3v 42", drawer: "2L" },
+        { key: "8 led 3v 40", drawer: "2L" },
+        { key: "11 led 4k 43 3v tcl", drawer: "2L" },
+        { key: "11 led 3v 4k 43 tcl", drawer: "2L" },
+        { key: "7 led 3v 43", drawer: "2L" },
+        // Drawer 3L
+        { key: "samsung 8+5 led 40", drawer: "3L" },
+        { key: "samsung 9 led 32 hd", drawer: "3L" },
+        { key: "samsung 5+5 led 42", drawer: "3L" },
+        { key: "samsung 7 led 3v 32", drawer: "3L" },
+        { key: "samsung 8 led 32", drawer: "3L" },
+        { key: "samsung 6+3 led 40", drawer: "3L" },
+        { key: "samsung 4+3 led 43", drawer: "3L" },
+        { key: "samsung edge 32 led 32", drawer: "3L" },
+        { key: "samsung edge 38 led", drawer: "3L" },
+        // Drawer 4L
+        { key: "sony edge 32 led 43", drawer: "4L" },
+        { key: "sony edge 36 led", drawer: "4L" },
+        { key: "sony edge 32 led 32 single", drawer: "4L" },
+        { key: "sony edge 28 led 32", drawer: "4L" },
+        { key: "sony edge 62 led 40", drawer: "4L" },
+        { key: "sony edge 30 led 32", drawer: "4L" },
+        { key: "edge 75 led 55", drawer: "4L" },
+        { key: "edge 34 led", drawer: "4L" },
+        { key: "edge 28 led 43", drawer: "4L" },
+        { key: "vu 55 led 40", drawer: "4L" },
+        { key: "sony edge 72 led", drawer: "4L" },
+        { key: "edge 33 led", drawer: "4L" },
+        { key: "edge 28 led", drawer: "4L" },
+        { key: "tcl 43", drawer: "4L" },
+        { key: "edge 18 led 24", drawer: "4L" },
+        { key: "sony edge 42 led", drawer: "4L" },
+        { key: "sony edge 40 led", drawer: "4L" },
+        // Drawer 5L
+        { key: "lg 4+4 led 42", drawer: "5L" },
+        { key: "sony wc 8 led 32", drawer: "5L" },
+        { key: "sony a/b 8 led 32", drawer: "5L" },
+        { key: "sony wd 8 led 32", drawer: "5L" },
+        { key: "sony 5 led 3v 32", drawer: "5L" },
+        // Drawer 6L
+        { key: "sony ab 5 led 24", drawer: "6L" },
+        { key: "5 led 3v 4k 24", drawer: "6L" },
+        { key: "6 led 3v 4k 24", drawer: "6L" },
+        { key: "6 led 3v 24", drawer: "6L" },
+        { key: "6 led 6v 24", drawer: "6L" },
+        { key: "4 led 3v 20", drawer: "6L" },
+        { key: "4 led 3v 22", drawer: "6L" },
+        { key: "5 led 3v 24", drawer: "6L" },
+        { key: "4 led 24", drawer: "6L" },
+        // Drawer 7L
+        { key: "7 led 3v 40", drawer: "7L" },
+        { key: "mi 7 led 40 4k", drawer: "7L" },
+        { key: "8 led 4k 42", drawer: "7L / 2L" },
+        // Drawer 8L
+        { key: "10 led 4k 42", drawer: "8L / 1L" },
+        { key: "7 led 3v 4k 43", drawer: "8L" },
+        { key: "14 led 3v 4k 43", drawer: "8L" }
+    ];
+
+    let drawerMap = JSON.parse(localStorage.getItem('chaurasiya_drawer_map') || '{}');
+
+    function normalizeDrawerText(str) {
+        return String(str || '')
+            .toLowerCase()
+            .replace(/inch|"/g, ' ')
+            .replace(/volt/g, 'v')
+            .replace(/\s*v/g, 'v')
+            .replace(/[-–—]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function getProductDrawer(item) {
+        const key = String(item.id || item.name);
+        if (drawerMap[key]) return drawerMap[key];
+        const normName = normalizeDrawerText(item.name);
+        for (let entry of DEFAULT_DRAWER_MAP) {
+            const tokens = entry.key.split(' ');
+            if (tokens.every(t => normName.includes(t))) {
+                return entry.drawer;
+            }
+        }
+        return '';
+    }
+
+    function saveProductDrawer(idOrName, drawerVal) {
+        const clean = String(drawerVal || '').trim();
+        if (clean) drawerMap[String(idOrName)] = clean;
+        else delete drawerMap[String(idOrName)];
+        localStorage.setItem('chaurasiya_drawer_map', JSON.stringify(drawerMap));
     }
 
     // Low Stock Alert Settings
@@ -1442,6 +1558,7 @@
     async function saveProductToCloud() {
         const nameVal = document.getElementById('pName').value.trim();
         const catVal = document.getElementById('pCategory').value;
+        const drawerVal = document.getElementById('pDrawer').value.trim();
         const spVal = parseInt(document.getElementById('pSP').value);
         const cpVal = parseInt(document.getElementById('pCP').value) || 0;
         const gstVal = parseInt(document.getElementById('pGst').value) || 0;
@@ -1465,8 +1582,8 @@
                 if (dbClient) {
                     const { data, error } = await dbClient.from('products').insert([newItem]).select();
                     if (error) throw error;
-                    if (data && data[0]) saveProductCategory(data[0].id, catVal);
-                    else saveProductCategory(nameVal, catVal);
+                    if (data && data[0]) { saveProductCategory(data[0].id, catVal); saveProductDrawer(data[0].id, drawerVal); }
+                    else { saveProductCategory(nameVal, catVal); saveProductDrawer(nameVal, drawerVal); }
                 }
             } else {
                 const updatedFields = { 
@@ -1476,6 +1593,7 @@
                     const { error } = await dbClient.from('products').update(updatedFields).eq('id', editId);
                     if (error) throw error;
                     saveProductCategory(editId, catVal);
+                    saveProductDrawer(editId, drawerVal);
                 }
             }
             showToast("Product saved successfully to cloud!");
@@ -1879,7 +1997,7 @@
     }
 
     function downloadBackup() {
-        const blob = new Blob([JSON.stringify({inv: inventory, his: salesHistory, receipts: localReceipts, categories: categoryMap})], { type: 'application/json' });
+        const blob = new Blob([JSON.stringify({inv: inventory, his: salesHistory, receipts: localReceipts, categories: categoryMap, drawers: drawerMap})], { type: 'application/json' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = `Chaurasiya_Cloud_Ledger.json`;
@@ -1912,6 +2030,10 @@
                     if (parsed.categories) {
                         categoryMap = { ...categoryMap, ...parsed.categories };
                         localStorage.setItem('chaurasiya_cat_map', JSON.stringify(categoryMap));
+                    }
+                    if (parsed.drawers) {
+                        drawerMap = { ...drawerMap, ...parsed.drawers };
+                        localStorage.setItem('chaurasiya_drawer_map', JSON.stringify(drawerMap));
                     }
                     if (Array.isArray(parsed.receipts)) {
                         localReceipts = parsed.receipts;
@@ -1979,11 +2101,12 @@
             const displayAvailable = Math.max(0, totalAvailable - inCartQty);
             const isLow = totalAvailable <= lowStockThreshold;
             const cat = getProductCategory(item);
+            const drawer = getProductDrawer(item);
             const imgs = getProductImages(item);
             const thumb = imgs[0] || 'https://placehold.co/94x94/cbd5e1/64748b?text=No+Image';
 
             return `
-            <div class="item-card ${inCartQty > 0 ? 'selected-in-cart' : ''}" data-cat="${cat}" data-low="${isLow ? '1' : '0'}">
+            <div class="item-card ${inCartQty > 0 ? 'selected-in-cart' : ''}" data-cat="${cat}" data-drawer="${drawer.toLowerCase()}" data-low="${isLow ? '1' : '0'}">
                 ${inCartQty > 0 ? `<span class="in-cart-badge">✓ Selected: ${inCartQty}</span>` : ''}
                 <div class="item-img-wrap">
                     <img src="${thumb}" class="item-img" onclick="openProductCarousel(${idx})">
@@ -1991,7 +2114,10 @@
                 </div>
                 <div style="flex:1; min-width:0;">
                     <div style="font-weight:bold; font-size:1.05rem; margin-bottom:2px; padding-right:${inCartQty > 0 ? '85px' : '0'};" class="shop-item-name">${item.name}</div>
-                    <div style="color:var(--secondary); font-weight:bold; font-size:1.05rem;">₹${item.sp}</div>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span style="color:var(--secondary); font-weight:bold; font-size:1.05rem;">₹${item.sp}</span>
+                        ${drawer ? `<span class="badge drawer-badge" style="margin-top:0;">🗄️ Drawer: ${drawer}</span>` : ''}
+                    </div>
                     <div>
                         <span class="badge ${isLow ? 'stock-low' : 'stock-ok'}">${isLow ? '⚠️ Low: ' : 'Left: '}${displayAvailable}</span>
                         <span class="badge gst-badge">GST: ${item.gst || 0}%</span>
@@ -2051,6 +2177,7 @@
                 <td style="font-weight:bold; color:#64748b;">${idx + 1}</td>
                 <td class="matrix-name" style="font-weight:600;">${item.name}</td>
                 <td style="font-size:0.8rem; color:#475569;">${getProductCategory(item)}</td>
+                <td class="matrix-drawer" style="font-size:0.8rem; font-weight:bold; color:#92400e;">${getProductDrawer(item) || '—'}</td>
                 <td style="color:#475569;">₹${item.cp || 0}</td>
                 <td style="color:var(--secondary); font-weight:600;">₹${item.sp || 0}</td>
                 <td>${item.gst || 0}%</td>
@@ -2059,7 +2186,7 @@
                     <button class="btn" style="background:var(--primary); color:white; display:inline-block; width:auto; padding:5px 10px; font-size:0.8rem;" onclick="editProduct(${idx})">Edit</button>  
                     <button class="btn" style="background:var(--danger); color:white; display:inline-block; width:auto; padding:5px 10px; font-size:0.8rem;" onclick="deleteProduct(${idx})">✕</button>
                 </td>
-            </tr>`).join('') : `<tr><td colspan="8" style="text-align:center;">Inventory empty.</td></tr>`;
+            </tr>`).join('') : `<tr><td colspan="9" style="text-align:center;">Inventory empty.</td></tr>`;
             
         filterMatrix();
     }
@@ -2068,6 +2195,7 @@
         const item = inventory[idx];
         document.getElementById('pName').value = item.name;
         document.getElementById('pCategory').value = getProductCategory(item);
+        document.getElementById('pDrawer').value = getProductDrawer(item);
         document.getElementById('pCP').value = item.cp;
         document.getElementById('pSP').value = item.sp;
         document.getElementById('pGst').value = item.gst || 0;
@@ -2084,10 +2212,12 @@
         let searchWords = document.getElementById('shopSearch').value.toLowerCase().trim().split(/\s+/).filter(w => w.length > 0);
         document.querySelectorAll('.item-card').forEach(card => {
             let itemName = card.querySelector('.shop-item-name').innerText.toLowerCase();
+            let cardDrawer = (card.getAttribute('data-drawer') || '').toLowerCase();
+            let combinedText = itemName + ' ' + cardDrawer;
             let cardCat = card.getAttribute('data-cat');
             let isLow = card.getAttribute('data-low') === '1';
 
-            const matchesSearch = (searchWords.length === 0 || searchWords.every(w => itemName.includes(w)));
+            const matchesSearch = (searchWords.length === 0 || searchWords.every(w => combinedText.includes(w)));
             const matchesCat = (activeCategory === 'ALL' || cardCat === activeCategory);
             const matchesLow = (!lowStockOnlyFilter || isLow);
 
@@ -2099,12 +2229,14 @@
         let searchWords = document.getElementById('matrixSearch').value.toLowerCase().trim().split(/\s+/).filter(w => w.length > 0);
         document.querySelectorAll('.matrix-row').forEach(row => {
             let nameText = row.querySelector('.matrix-name').innerText.toLowerCase();
-            row.style.display = (searchWords.length === 0 || searchWords.every(w => nameText.includes(w))) ? "" : "none";
+            let drawerText = (row.querySelector('.matrix-drawer')?.innerText || '').toLowerCase();
+            let combined = nameText + ' ' + drawerText;
+            row.style.display = (searchWords.length === 0 || searchWords.every(w => combined.includes(w))) ? "" : "none";
         });
     }
 
     function clearForm() {
-        ['pName', 'pCP', 'pSP', 'pStock', 'editId'].forEach(id => document.getElementById(id).value = "");
+        ['pName', 'pCP', 'pSP', 'pStock', 'pDrawer', 'editId'].forEach(id => document.getElementById(id).value = "");
         document.getElementById('pCategory').value = "General";
         document.getElementById('pGst').value = "18";
         document.getElementById('pImage').value = "";
